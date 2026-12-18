@@ -140,7 +140,7 @@ button.sm{padding:6px 11px;font-size:16px}
 <section class="view" id="v-wait" hidden><h1>Comprobando tu entrada…</h1></section>
 
 <section class="view" id="v-bad" hidden>
-  <h1>Entrada no válida</h1>
+  <h1 id="badh">Entrada no válida</h1>
   <p class="sub" id="badmsg">Este enlace no es correcto. Pide a la organización que te envíe uno nuevo.</p>
 </section>
 
@@ -12593,7 +12593,7 @@ function route(){
     if(n&&n.trim()){
       $('#hello').textContent='Hola, '+n.trim();
       show('v-entry');ticket($('#entry-slot'),n.trim());guestQR();
-    }else show('v-bad');
+    }else badView('Este enlace no es correcto. Pide a la organización que te envíe uno nuevo.');
     return;
   }
   if(admin){show('v-admin');renderList()}
@@ -12623,7 +12623,7 @@ const GS_KEY_DEFAULT='';
 const DEF_SUB='Tu entrada · Concierto de Navidad De Albero a Romero 2026';
 const DEF_MSG='Hola {nombre},\n\nAquí tienes tu entrada personal para el Concierto de Navidad «De Albero a Romero»:\n{enlace}\n\nFecha: 21 de diciembre de 2026\nLugar: Aula de Tecnología\nHora: Durante el recreo\n\nMuestra la entrada al llegar. ¡Te esperamos!';
 ['sm2','sf','su','sk','sub','msg'].forEach(id=>{const k='albero-'+id,el=$('#'+id);el.value=ls.get(k,id==='sm2'?'gmail':id==='su'?GS_URL_DEFAULT:id==='sk'?GS_KEY_DEFAULT:id==='sub'?DEF_SUB:id==='msg'?DEF_MSG:'');el.oninput=()=>ls.set(k,el.value)});
-const rid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()).replace(/[^a-z0-9]/gi,'').slice(0,20);
+const rid=()=>'x'+(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()).replace(/[^a-z0-9]/gi,'').slice(0,19);
 const okMail=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 let col=null,col2=null,cloud=[],scans=[],cloudOn=false,qrCur=null,flt='all',stream=null,raf=0,gsOn=false,gsList=[],gsScans=[];
 const SK='albero-escaneos';
@@ -12710,6 +12710,7 @@ async function sendMail(x,st,btn){
     return;
   }
   const a=mailtoA(x);document.body.appendChild(a);a.click();a.remove();
+  x.s=Date.now();renderList();
   await markSent(x);renderList();
 }
 
@@ -12849,15 +12850,19 @@ function editRow(x){
   const no=document.createElement('button');no.className='sm alt';no.textContent='Cancelar';no.onclick=()=>{editId=null;renderList()};
   bt.append(ok,no);r.append(n,e,er,bt);return r;
 }
-function badView(m){$('#badmsg').textContent=m;show('v-bad')}
+function badView(m,t){$('#badh').textContent=t||'Entrada no válida';$('#badmsg').textContent=m;show('v-bad')}
+const guestUrl=()=>GS_URL_DEFAULT||gsUrl();
 async function openById(id){
   const mine=admin&&getList().find(z=>z.id===id);
   let name=mine?mine.n:null;
   if(!name){
     show('v-wait');
-    if(!gsUrl()){badView('No se puede comprobar esta entrada desde aquí.');return}
-    try{const r=await fetch(gsUrl()+'?accion=validar&id='+encodeURIComponent(id));const j=await r.json();if(j.ok)name=j.n}
-    catch(e){badView('No se pudo comprobar la entrada. Revisa tu conexión e inténtalo de nuevo.');return}
+    const u=guestUrl();
+    if(!u){badView('Esta web no está conectada a la base de datos de entradas.','No se pudo comprobar la entrada');return}
+    let j;
+    try{const r=await fetch(u+'?accion=validar&id='+encodeURIComponent(id));j=JSON.parse(await r.text())}
+    catch(e){badView('No se pudo comprobar la entrada. Si eres invitado, revisa tu conexión e inténtalo de nuevo. Si eres el organizador, comprueba que el script de Google está actualizado (nueva versión) y con acceso para «Cualquier persona».','No se pudo comprobar la entrada');return}
+    if(j&&j.ok)name=j.n;
     if(!name){badView('Esta entrada ya no es válida. Pide a la organización que te envíe una nueva.');return}
   }
   if(location.hash.slice(1)!=='t-'+id)return;
@@ -12889,7 +12894,7 @@ function renderList(){
     const nm=document.createElement('div');nm.className='n';nm.textContent=x.n;
     const em=document.createElement('div');em.className='note';em.textContent=x.e||'Sin correo';
     const st=document.createElement('div');st.className='note';
-    if(x.s){st.className='ok';st.textContent=(viaScript()?'✓ Correo enviado el ':'✓ Correo preparado el ')+new Date(x.s).toLocaleString('es-ES');if(!viaScript()){st.append(' · ',mailtoA(x))}}
+    if(x.s){st.className='ok';st.textContent=(viaScript()?'✓ Correo enviado el ':'✓ Correo preparado el ')+new Date(x.s).toLocaleString('es-ES');if(!viaScript()){st.append(' · ',mailtoA(x))}}else{st.textContent='✉ Correo pendiente de enviar'}
     const at=document.createElement('div');at.className=x.a?'ok':'note';at.textContent=x.a?'✅ Entró el '+fmt(x.a)+' · escaneada '+(x.k||1)+((x.k||1)===1?' vez':' veces'):'⏳ Pendiente de entrar';
     const inp=document.createElement('input');inp.readOnly=true;inp.value=linkFor(x);inp.onfocus=()=>inp.select();
     const bt=document.createElement('div');bt.className='btns';
