@@ -12607,9 +12607,13 @@ function linkFor(n){return base()+'#e-'+hex(n)}
 $('#base').value=ls.get(BK,location.href.split('#')[0]);
 $('#base').oninput=()=>{ls.set(BK,$('#base').value);renderList()};
 
+// Opcional: pega aquí la URL /exec de tu Apps Script para no escribirla en cada dispositivo (la clave NO va aquí).
+const GS_URL_DEFAULT='https://script.google.com/macros/s/AKfycbw18LnK9fxxwHOA9v0J9pi1Zpq-nuc6uPGMoQ0QHjvncZ1ykfNaeX_svvIYTzdlFky2fQ/exec';
+// Opcional: si pones aquí la clave del script, no se pedirá nunca, pero quedará visible para cualquiera que vea el código en GitHub.
+const GS_KEY_DEFAULT='';
 const DEF_SUB='Tu entrada · Concierto de Navidad De Albero a Romero 2027';
 const DEF_MSG='Hola {nombre},\n\nAquí tienes tu entrada personal para el Concierto de Navidad «De Albero a Romero»:\n{enlace}\n\nFecha: 21 de diciembre de 2027\nLugar: Aula de Tecnología\nHora: Durante el recreo\n\nMuestra la entrada al llegar. ¡Te esperamos!';
-['su','sk','sub','msg'].forEach(id=>{const k='albero-'+id,el=$('#'+id);el.value=ls.get(k,id==='sub'?DEF_SUB:id==='msg'?DEF_MSG:'');el.oninput=()=>ls.set(k,el.value)});
+['su','sk','sub','msg'].forEach(id=>{const k='albero-'+id,el=$('#'+id);el.value=ls.get(k,id==='su'?GS_URL_DEFAULT:id==='sk'?GS_KEY_DEFAULT:id==='sub'?DEF_SUB:id==='msg'?DEF_MSG:'');el.oninput=()=>ls.set(k,el.value)});
 const rid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()).replace(/[^a-z0-9]/gi,'').slice(0,20);
 const okMail=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 let col=null,col2=null,cloud=[],scans=[],cloudOn=false,qrCur=null,flt='all',stream=null,raf=0,gsOn=false,gsList=[],gsScans=[];
