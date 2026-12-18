@@ -30,6 +30,7 @@ h2{font-size:26px}
 .it svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .it b{display:block;font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--ink2);margin-bottom:4px}
 .it span{display:block;font-size:25px;font-weight:700;line-height:1.15}
+select{width:100%;font:inherit;font-size:17px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink)}
 textarea{width:100%;font:inherit;font-size:17px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink)}
 summary{cursor:pointer;font-weight:700;font-size:22px}
 .ok{color:#1f7a3d;font-weight:700}
@@ -105,6 +106,11 @@ button.sm{padding:6px 11px;font-size:16px}
     <label for="base">Enlace base de la web</label>
     <input id="base">
     <p class="note">Debe ser el enlace público de esta página (el de Compartir).</p>
+    <label for="sm2">Cómo enviar el correo</label>
+    <select id="sm2"><option value="gmail">Abrir Gmail con mi correo del instituto (sin script)</option><option value="script">Enviar automáticamente con Apps Script</option><option value="mailto">Abrir mi aplicación de correo</option></select>
+    <label for="sf">Mi correo del instituto (remitente)</label>
+    <input id="sf" type="email" placeholder="nombre.apellido@iesalbero.es">
+    <p class="note">Con «Abrir Gmail», al pulsar «Enviar por correo» se abre Gmail en una pestaña nueva con tu cuenta del instituto y el mensaje ya escrito; solo tienes que pulsar Enviar. Necesitas tener la sesión iniciada con esa cuenta.</p>
     <label for="su">URL del script de Google (Apps Script)</label>
     <input id="su" placeholder="https://script.google.com/macros/s/.../exec">
     <label for="sk">Clave del script</label>
@@ -12616,7 +12622,7 @@ const GS_URL_DEFAULT='https://script.google.com/macros/s/AKfycbw18LnK9fxxwHOA9v0
 const GS_KEY_DEFAULT='';
 const DEF_SUB='Tu entrada · Concierto de Navidad De Albero a Romero 2026';
 const DEF_MSG='Hola {nombre},\n\nAquí tienes tu entrada personal para el Concierto de Navidad «De Albero a Romero»:\n{enlace}\n\nFecha: 21 de diciembre de 2026\nLugar: Aula de Tecnología\nHora: Durante el recreo\n\nMuestra la entrada al llegar. ¡Te esperamos!';
-['su','sk','sub','msg'].forEach(id=>{const k='albero-'+id,el=$('#'+id);el.value=ls.get(k,id==='su'?GS_URL_DEFAULT:id==='sk'?GS_KEY_DEFAULT:id==='sub'?DEF_SUB:id==='msg'?DEF_MSG:'');el.oninput=()=>ls.set(k,el.value)});
+['sm2','sf','su','sk','sub','msg'].forEach(id=>{const k='albero-'+id,el=$('#'+id);el.value=ls.get(k,id==='sm2'?'gmail':id==='su'?GS_URL_DEFAULT:id==='sk'?GS_KEY_DEFAULT:id==='sub'?DEF_SUB:id==='msg'?DEF_MSG:'');el.oninput=()=>ls.set(k,el.value)});
 const rid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()).replace(/[^a-z0-9]/gi,'').slice(0,20);
 const okMail=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 let col=null,col2=null,cloud=[],scans=[],cloudOn=false,qrCur=null,flt='all',stream=null,raf=0,gsOn=false,gsList=[],gsScans=[];
@@ -12683,10 +12689,21 @@ $('#create').onclick=async()=>{
 $('#ge').addEventListener('keydown',e=>{if(e.key==='Enter')$('#create').click()});
 
 const fill=(t,x)=>t.replace(/\{nombre\}/g,x.n).replace(/\{enlace\}/g,linkFor(x));
-function mailtoA(x){const a=document.createElement('a');a.href='mailto:'+x.e+'?subject='+encodeURIComponent(fill($('#sub').value,x))+'&body='+encodeURIComponent(fill($('#msg').value,x));a.textContent='Abrir en mi correo';return a}
+function mailtoA(x){
+  const a=document.createElement('a'),sub=fill($('#sub').value,x),body=fill($('#msg').value,x);
+  if($('#sm2').value==='gmail'){
+    const f=$('#sf').value.trim();
+    a.href='https://mail.google.com/mail/?view=cm&fs=1'+(f?'&authuser='+encodeURIComponent(f):'')+'&to='+encodeURIComponent(x.e)+'&su='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body);
+    a.target='_blank';a.rel='noopener';a.textContent='Abrir Gmail';
+  }else{
+    a.href='mailto:'+x.e+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body);a.textContent='Abrir en mi correo';
+  }
+  return a;
+}
+const viaScript=()=>gsOn&&$('#sm2').value==='script';
 async function sendMail(x,st,btn){
   if(!okMail(x.e)){st.className='note';st.textContent='Falta un correo válido para esta entrada.';return}
-  if(gsOn){
+  if(viaScript()){
     btn.disabled=true;btn.textContent='Enviando…';st.className='note';st.textContent='';
     try{await gs('enviar',{id:x.id,subject:fill($('#sub').value,x),body:fill($('#msg').value,x)});renderList()}
     catch(err){st.className='err';st.textContent='No se pudo enviar el correo: '+err.message;btn.disabled=false;btn.textContent='Enviar por correo'}
@@ -12872,11 +12889,11 @@ function renderList(){
     const nm=document.createElement('div');nm.className='n';nm.textContent=x.n;
     const em=document.createElement('div');em.className='note';em.textContent=x.e||'Sin correo';
     const st=document.createElement('div');st.className='note';
-    if(x.s){st.className='ok';st.textContent=(gsOn?'✓ Correo enviado el ':'✓ Correo preparado el ')+new Date(x.s).toLocaleString('es-ES');if(!gsOn){st.append(' · ',mailtoA(x))}}
+    if(x.s){st.className='ok';st.textContent=(viaScript()?'✓ Correo enviado el ':'✓ Correo preparado el ')+new Date(x.s).toLocaleString('es-ES');if(!viaScript()){st.append(' · ',mailtoA(x))}}
     const at=document.createElement('div');at.className=x.a?'ok':'note';at.textContent=x.a?'✅ Entró el '+fmt(x.a)+' · escaneada '+(x.k||1)+((x.k||1)===1?' vez':' veces'):'⏳ Pendiente de entrar';
     const inp=document.createElement('input');inp.readOnly=true;inp.value=linkFor(x);inp.onfocus=()=>inp.select();
     const bt=document.createElement('div');bt.className='btns';
-    const m=document.createElement('button');m.className='sm';m.textContent=x.s?(gsOn?'Reenviar correo':'Volver a abrir correo'):'Enviar por correo';m.onclick=()=>sendMail(x,st,m);
+    const m=document.createElement('button');m.className='sm';m.textContent=x.s?(viaScript()?'Reenviar correo':'Volver a abrir correo'):'Enviar por correo';m.onclick=()=>sendMail(x,st,m);
     const q=document.createElement('button');q.className='sm alt';q.textContent='Código QR';q.onclick=()=>openQR(x);
     const c=document.createElement('button');c.className='sm alt';c.textContent='Copiar enlace';
     c.onclick=async()=>{
