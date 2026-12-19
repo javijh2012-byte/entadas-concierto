@@ -12612,9 +12612,10 @@ $('#p').addEventListener('keydown',e=>{if(e.key==='Enter')$('#login').click()});
 $('#logout').onclick=()=>{admin=false;route()};
 
 function base(){return ($('#base').value||location.href.split('#')[0]).split('#')[0]}
-function linkFor(x){return base()+(gsOn?'#t-'+x.id:'#e-'+hex(x.n))}
-$('#base').value=ls.get(BK,location.href.split('#')[0]);
-$('#base').oninput=()=>{ls.set(BK,$('#base').value);renderList()};
+function linkFor(x){return base()+(gsOn?'#t-'+x.id+'-'+hex(x.n):'#e-'+hex(x.n))}
+const BK2='albero-base2';
+$('#base').value=ls.get(BK2,location.href.split('#')[0]);
+$('#base').oninput=()=>{ls.set(BK2,$('#base').value);renderList()};
 
 // Opcional: pega aquí la URL /exec de tu Apps Script para no escribirla en cada dispositivo (la clave NO va aquí).
 const GS_URL_DEFAULT='https://script.google.com/macros/s/AKfycbw18LnK9fxxwHOA9v0J9pi1Zpq-nuc6uPGMoQ0QHjvncZ1ykfNaeX_svvIYTzdlFky2fQ/exec';
@@ -12646,7 +12647,7 @@ async function gs(accion,datos){
 async function initGs(){
   if(!gsUrl())return false;
   try{await gs('listar');gsOn=true;setStat();redraw();return true}
-  catch(e){gsOn=false;setStat('No se pudo conectar con el script de Google ('+(e.message||'sin respuesta')+'). Abre la web como archivo en tu ordenador y revisa la URL y la clave. Mientras tanto se usa el almacenamiento de aquí.');return false}
+  catch(e){gsOn=false;{const m=e.message||'',why=/clave/i.test(m)?'la clave no coincide con la del script':/Failed to fetch|NetworkError|Load failed/i.test(m)?'el navegador no llega al script (la implementación debe tener acceso «Cualquier persona» y la URL ser la de esa implementación)':'el script responde algo inesperado (¿código antiguo o página de inicio de sesión?)';setStat('No se pudo conectar con el script de Google: '+why+'. Mientras tanto se usa el almacenamiento de este navegador.')};return false}
 }
 async function initStore(){
   if(col||gsOn)return;
@@ -12852,21 +12853,21 @@ function editRow(x){
 }
 function badView(m,t){$('#badh').textContent=t||'Entrada no válida';$('#badmsg').textContent=m;show('v-bad')}
 const guestUrl=()=>GS_URL_DEFAULT||gsUrl();
-async function openById(id){
+async function openById(rest){
+  const parts=rest.split('-'),id=parts[0],fb=parts[1]?unhex(parts[1]):null;
   const mine=admin&&getList().find(z=>z.id===id);
   let name=mine?mine.n:null;
   if(!name){
     show('v-wait');
-    const u=guestUrl();
-    if(!u){badView('Esta web no está conectada a la base de datos de entradas.','No se pudo comprobar la entrada');return}
-    let j;
-    try{const r=await fetch(u+'?accion=validar&id='+encodeURIComponent(id));j=JSON.parse(await r.text())}
-    catch(e){badView('No se pudo comprobar la entrada. Si eres invitado, revisa tu conexión e inténtalo de nuevo. Si eres el organizador, comprueba que el script de Google está actualizado (nueva versión) y con acceso para «Cualquier persona».','No se pudo comprobar la entrada');return}
-    if(j&&j.ok)name=j.n;
-    if(!name){badView('Esta entrada ya no es válida. Pide a la organización que te envíe una nueva.');return}
+    const u=guestUrl();let j=null;
+    if(u){try{j=JSON.parse(await(await fetch(u+'?accion=validar&id='+encodeURIComponent(id))).text())}catch(e){j=null}}
+    if(j&&j.ok===true)name=j.n;
+    else if(j&&j.ok===false){badView('Esta entrada ya no es válida. Pide a la organización que te envíe una nueva.');return}
+    else name=fb;
   }
-  if(location.hash.slice(1)!=='t-'+id)return;
-  $('#hello').textContent='Hola, '+name;show('v-entry');ticket($('#entry-slot'),name);guestQR();
+  if(!name||!name.trim()){badView('Este enlace no es correcto. Pide a la organización que te envíe uno nuevo.');return}
+  if(!location.hash.startsWith('#t-'+id))return;
+  $('#hello').textContent='Hola, '+name.trim();show('v-entry');ticket($('#entry-slot'),name.trim());guestQR();
 }
 function renderList(){
   const box=$('#list');box.textContent='';
@@ -12906,7 +12907,7 @@ function renderList(){
       try{await navigator.clipboard.writeText(inp.value);ok=true}catch(e){try{inp.select();ok=document.execCommand('copy')}catch(e2){}}
       c.textContent=ok?'¡Copiado!':'Selecciona y copia';setTimeout(()=>c.textContent='Copiar enlace',1800);
     };
-    const v=document.createElement('button');v.className='sm alt';v.textContent='Ver entrada';v.onclick=()=>{location.hash=gsOn?'t-'+x.id:'e-'+hex(x.n)};
+    const v=document.createElement('button');v.className='sm alt';v.textContent='Ver entrada';v.onclick=()=>{location.hash=gsOn?'t-'+x.id+'-'+hex(x.n):'e-'+hex(x.n)};
     const d=document.createElement('button');d.className='sm alt';d.textContent='Eliminar';
     d.onclick=async()=>{if(d.dataset.s){await removeEntry(x);renderList()}else{d.dataset.s=1;d.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{delete d.dataset.s;d.textContent='Eliminar'},3000)}};
     const ed=document.createElement('button');ed.className='sm alt';ed.textContent='Editar';ed.onclick=()=>{editId=x.id;renderList()};
