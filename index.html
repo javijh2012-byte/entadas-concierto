@@ -107,15 +107,10 @@ button.sm{padding:6px 11px;font-size:16px}
     <input id="base">
     <p class="note">Debe ser el enlace público de esta página (el de Compartir).</p>
     <label for="sm2">Cómo enviar el correo</label>
-    <select id="sm2"><option value="gmail">Abrir Gmail con mi correo del instituto (sin script)</option><option value="script">Enviar automáticamente con Apps Script</option><option value="mailto">Abrir mi aplicación de correo</option></select>
+    <select id="sm2"><option value="gmail">Abrir Gmail con mi correo del instituto (sin script)</option><option value="mailto">Abrir mi aplicación de correo</option></select>
     <label for="sf">Mi correo del instituto (remitente)</label>
     <input id="sf" type="email" placeholder="nombre.apellido@iesalbero.es">
     <p class="note">Con «Abrir Gmail», al pulsar «Enviar por correo» se abre Gmail en una pestaña nueva con tu cuenta del instituto y el mensaje ya escrito; solo tienes que pulsar Enviar. Necesitas tener la sesión iniciada con esa cuenta.</p>
-    <label for="su">URL del script de Google (Apps Script)</label>
-    <input id="su" placeholder="https://script.google.com/macros/s/.../exec">
-    <label for="sk">Clave del script</label>
-    <input id="sk" type="password" autocomplete="off">
-    <p class="note">Con el script conectado, las entradas y los escaneos se guardan en tu hoja de Google (hojas «Entradas» y «Escaneos»). Funciona abriendo esta web como archivo en tu ordenador.</p>
     <label for="sub">Asunto del correo</label>
     <input id="sub">
     <label for="msg">Mensaje ({nombre} y {enlace} se rellenan solos)</label>
@@ -148,6 +143,9 @@ button.sm{padding:6px 11px;font-size:16px}
 <div class="modal" id="qm" hidden><div class="mbox"><h2 id="qn"></h2><div id="qc"></div><p class="note">Escanéalo para abrir la entrada. Puedes descargarlo o mantener pulsada la imagen para guardarla.</p><div class="btns"><button id="qd">Descargar PNG</button><button class="alt" id="qx">Cerrar</button></div></div></div>
 <div class="modal" id="sm" hidden><div class="mbox"><h2>Escanear entrada</h2><video id="sv" playsinline muted style="width:100%;border-radius:10px;background:#000;min-height:180px"></video><p class="err" id="serr"></p><label for="sman">O pega el enlace / usa un lector de códigos</label><input id="sman" placeholder="Enlace de la entrada"><div class="btns" style="justify-content:center;margin-top:12px"><button class="alt" id="sx">Cerrar</button></div></div></div>
 <div class="modal" id="rm" hidden><div class="mbox" style="max-width:560px;max-height:100%;overflow:auto"><div class="ban" id="rb"></div><div id="rt"></div><div class="rd" id="rd"></div><div class="btns" style="margin-top:12px"><button id="rn">Escanear siguiente</button><button class="alt" id="rx">Cerrar</button></div></div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
@@ -12603,13 +12601,18 @@ addEventListener('hashchange',route);
 
 $('#login').onclick=async()=>{
   const u=$('#u').value.trim(),p=$('#p').value;
+  if(fbReady){
+    try{await fbAuth.signInWithEmailAndPassword(u.includes('@')?u:u+'@concierto.local',p);$('#lerr').textContent='';$('#p').value=''}
+    catch(e){$('#lerr').textContent=(e.code||'').includes('network')?'Sin conexión con Firebase.':'Usuario o contraseña incorrectos.'}
+    return;
+  }
   try{
-    if(await sha(u+':'+p)===HASH){admin=true;$('#lerr').textContent='';$('#p').value='';initStore();route()}
+    if(await sha(u+':'+p)===HASH){admin=true;$('#lerr').textContent='';$('#p').value='';route()}
     else $('#lerr').textContent='Usuario o contraseña incorrectos.';
   }catch(e){$('#lerr').textContent='No se pudo comprobar el acceso en este navegador.'}
 };
 $('#p').addEventListener('keydown',e=>{if(e.key==='Enter')$('#login').click()});
-$('#logout').onclick=()=>{admin=false;route()};
+$('#logout').onclick=()=>{if(fbReady)fbAuth.signOut();else{admin=false;route()}};
 
 function base(){return ($('#base').value||location.href.split('#')[0]).split('#')[0]}
 function linkFor(x){return base()+(gsOn?'#t-'+x.id+'-'+hex(x.n):'#e-'+hex(x.n))}
@@ -12617,13 +12620,11 @@ const BK2='albero-base2';
 $('#base').value=ls.get(BK2,location.href.split('#')[0]);
 $('#base').oninput=()=>{ls.set(BK2,$('#base').value);renderList()};
 
-// Opcional: pega aquí la URL /exec de tu Apps Script para no escribirla en cada dispositivo (la clave NO va aquí).
-const GS_URL_DEFAULT='https://script.google.com/macros/s/AKfycbw18LnK9fxxwHOA9v0J9pi1Zpq-nuc6uPGMoQ0QHjvncZ1ykfNaeX_svvIYTzdlFky2fQ/exec';
-// Opcional: si pones aquí la clave del script, no se pedirá nunca, pero quedará visible para cualquiera que vea el código en GitHub.
-const GS_KEY_DEFAULT='';
+// Configuración de Firebase (Configuración del proyecto → Tus apps → Web). No es secreta.
+const FB_CONFIG={apiKey:'AIzaSyAIMRy2RN1f_CUJP5etC9aiafcZVDsumbs',authDomain:'entradas-bcc95.firebaseapp.com',databaseURL:'https://entradas-bcc95-default-rtdb.europe-west1.firebasedatabase.app',projectId:'entradas-bcc95',storageBucket:'entradas-bcc95.firebasestorage.app',messagingSenderId:'137160810007',appId:'1:137160810007:web:5b01a658b5fe46cc28c652'};
 const DEF_SUB='Tu entrada · Concierto de Navidad De Albero a Romero 2026';
 const DEF_MSG='Hola {nombre},\n\nAquí tienes tu entrada personal para el Concierto de Navidad «De Albero a Romero»:\n{enlace}\n\nFecha: 21 de diciembre de 2026\nLugar: Aula de Tecnología\nHora: Durante el recreo\n\nMuestra la entrada al llegar. ¡Te esperamos!';
-['sm2','sf','su','sk','sub','msg'].forEach(id=>{const k='albero-'+id,el=$('#'+id);el.value=ls.get(k,id==='sm2'?'gmail':id==='su'?GS_URL_DEFAULT:id==='sk'?GS_KEY_DEFAULT:id==='sub'?DEF_SUB:id==='msg'?DEF_MSG:'');el.oninput=()=>ls.set(k,el.value)});
+['sm2','sf','sub','msg'].forEach(id=>{const k='albero-'+id,el=$('#'+id);el.value=ls.get(k,id==='sm2'?'gmail':id==='sub'?DEF_SUB:id==='msg'?DEF_MSG:'');el.oninput=()=>ls.set(k,el.value)});
 const rid=()=>'x'+(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()).replace(/[^a-z0-9]/gi,'').slice(0,19);
 const okMail=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 let col=null,col2=null,cloud=[],scans=[],cloudOn=false,qrCur=null,flt='all',stream=null,raf=0,gsOn=false,gsList=[],gsScans=[];
@@ -12635,35 +12636,55 @@ function localList(){
   if(ch)ls.set(KEY,l);return l;
 }
 const getList=()=>gsOn?gsList:cloudOn?cloud:localList();
-function setStat(msg){$('#stat').textContent=msg||(gsOn?'📗 Conectado a Google Sheets: las entradas y los escaneos se guardan en tu hoja de cálculo.':cloudOn?'☁ Las entradas se guardan en la nube y las ves desde cualquier dispositivo.':'Las entradas se guardan solo en este navegador.')}
+function setStat(msg){$('#stat').textContent=msg||(gsOn?'🔥 Conectado a Firebase: las entradas y los escaneos se guardan en tiempo real y se ven en todos tus dispositivos.':'Las entradas se guardan solo en este navegador.')}
 const redraw=()=>{if(admin&&!location.hash)renderList()};
 
-const gsUrl=()=>($('#su').value||'').trim();
-async function gs(accion,datos){
-  const r=await fetch(gsUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:$('#sk').value,accion,...datos})});
-  const j=await r.json();if(!j.ok)throw new Error(j.error||'error');
-  if(j.entradas)gsList=j.entradas;if(j.escaneos)gsScans=j.escaneos;return j;
+let fbDb=null,fbAuth=null,fbReady=false,offE=null;
+const tmo=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('tiempo')),ms))]);
+function fbInit(){
+  if(fbReady)return true;
+  if(!FB_CONFIG.apiKey||!window.firebase)return false;
+  try{firebase.initializeApp(FB_CONFIG);fbDb=firebase.database();fbAuth=firebase.auth();fbReady=true}catch(e){return false}
+  return true;
 }
-async function initGs(){
-  if(!gsUrl())return false;
-  try{await gs('listar');gsOn=true;setStat();redraw();return true}
-  catch(e){gsOn=false;{const m=e.message||'',why=/clave/i.test(m)?'la clave no coincide con la del script':/Failed to fetch|NetworkError|Load failed/i.test(m)?'el navegador no llega al script (la implementación debe tener acceso «Cualquier persona» y la URL ser la de esa implementación)':'el script responde algo inesperado (¿código antiguo o página de inicio de sesión?)';setStat('No se pudo conectar con el script de Google: '+why+'. Mientras tanto se usa el almacenamiento de este navegador.')};return false}
+function listen(){
+  if(offE)return;
+  const re=fbDb.ref('entradas'),rs=fbDb.ref('escaneos');
+  const fe=re.on('value',snap=>{
+    const v=snap.val()||{};
+    gsList=Object.keys(v).map(id=>({id,...v[id]})).sort((a,b)=>(a.c||0)-(b.c||0));
+    gsOn=true;setStat();redraw();
+  },err=>{gsOn=false;setStat('No se pudo leer la base de datos ('+(err.code||err.message)+'). Revisa las reglas de Firebase.');redraw()});
+  const fs=rs.on('value',snap=>{const v=snap.val()||{};gsScans=Object.keys(v).map(id=>({id,...v[id]}))},()=>{});
+  offE=()=>{re.off('value',fe);rs.off('value',fs);offE=null};
 }
-async function initStore(){
-  if(col||gsOn)return;
-  if(await initGs())return;
-  let db=null;
-  try{db=window.claude&&claude.use?await claude.use('db'):null}catch(e){db=null}
-  if(!db){setStat();return}
-  col=db.collection('entradas');
-  const t=setTimeout(()=>setStat('Aún no se puede conectar con la nube; se muestran las entradas de este navegador.'),10000);
-  col.onSnapshot(snap=>{
-    clearTimeout(t);cloudOn=true;
-    cloud=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.c||0)-(b.c||0));
-    setStat();redraw();
-  },err=>{clearTimeout(t);cloudOn=false;col=null;setStat();redraw()});
-  col2=db.collection('escaneos');
-  col2.onSnapshot(s2=>{scans=s2.docs.map(d=>({id:d.id,...d.data()}))},()=>{});
+function unlisten(){if(offE)offE();gsOn=false;gsList=[];gsScans=[]}
+function startFb(){
+  if(!fbInit())return;
+  fbAuth.onAuthStateChanged(u=>{
+    const was=admin;admin=!!u;
+    if(admin)listen();else unlisten();
+    if(admin!==was)route();
+  });
+}
+async function gs(accion,d){
+  const E=fbDb.ref('entradas');
+  if(accion==='crear'){await E.child(d.id).set({n:d.n,e:d.e||'',s:0,c:Date.now(),a:0,k:0});return{ok:true}}
+  if(accion==='correo'){await E.child(d.id).update({s:Date.now()});return{ok:true}}
+  if(accion==='eliminar'){await E.child(d.id).remove();return{ok:true}}
+  if(accion==='editar'){await E.child(d.id).update({n:d.n,e:d.e||''});return{ok:true}}
+  if(accion==='escaneo'){
+    let first=false,t=0;
+    const res=await E.child(d.id).transaction(cur=>{
+      if(cur===null)return cur;
+      t=Date.now();first=!cur.a;cur.k=(cur.k||0)+1;if(first)cur.a=t;return cur;
+    });
+    const v=res.snapshot.val();
+    if(!res.committed||!v)throw new Error('la entrada no existe');
+    await fbDb.ref('escaneos').push({eid:d.id,n:v.n,t,r:first?'ok':'repetida'});
+    return{ok:true,r:{first,t,k:v.k,a:v.a}};
+  }
+  return{ok:true};
 }
 async function addEntry(n,e){
   const x={id:rid(),n,e,s:0,c:Date.now()};
@@ -12701,7 +12722,7 @@ function mailtoA(x){
   }
   return a;
 }
-const viaScript=()=>gsOn&&$('#sm2').value==='script';
+const viaScript=()=>false;
 async function sendMail(x,st,btn){
   if(!okMail(x.e)){st.className='note';st.textContent='Falta un correo válido para esta entrada.';return}
   if(viaScript()){
@@ -12827,7 +12848,7 @@ function exportXlsx(){
   saveBlob('entradas-concierto.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
 }
 $('#xl').onclick=exportXlsx;
-$('#rf').onclick=async()=>{if(gsUrl()){gsOn=false;await initGs()}renderList()};
+$('#rf').onclick=()=>{renderList()};
 
 let editId=null;
 async function editEntry(x,n,e){
@@ -12852,17 +12873,16 @@ function editRow(x){
   bt.append(ok,no);r.append(n,e,er,bt);return r;
 }
 function badView(m,t){$('#badh').textContent=t||'Entrada no válida';$('#badmsg').textContent=m;show('v-bad')}
-const guestUrl=()=>GS_URL_DEFAULT||gsUrl();
 async function openById(rest){
   const parts=rest.split('-'),id=parts[0],fb=parts[1]?unhex(parts[1]):null;
   const mine=admin&&getList().find(z=>z.id===id);
   let name=mine?mine.n:null;
   if(!name){
     show('v-wait');
-    const u=guestUrl();let j=null;
-    if(u){try{j=JSON.parse(await(await fetch(u+'?accion=validar&id='+encodeURIComponent(id))).text())}catch(e){j=null}}
-    if(j&&j.ok===true)name=j.n;
-    else if(j&&j.ok===false){badView('Esta entrada ya no es válida. Pide a la organización que te envíe una nueva.');return}
+    let r=null;
+    if(fbReady){try{const sn=await tmo(fbDb.ref('entradas/'+id).once('value'),7000);r=sn.exists()?String(sn.val().n):false}catch(e){r=null}}
+    if(typeof r==='string')name=r;
+    else if(r===false){badView('Esta entrada ya no es válida. Pide a la organización que te envíe una nueva.');return}
     else name=fb;
   }
   if(!name||!name.trim()){badView('Este enlace no es correcto. Pide a la organización que te envíe uno nuevo.');return}
@@ -12914,6 +12934,7 @@ function renderList(){
     bt.append(m,q,c,v,ed,d);r.append(nm,em,at,st,inp,bt);box.appendChild(r);
   });
 }
+startFb();
 route();
 </script>
 </body>
